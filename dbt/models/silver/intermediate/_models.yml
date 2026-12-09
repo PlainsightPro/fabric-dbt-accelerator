@@ -33,9 +33,9 @@ models:
       - name: updated_at
         description: Timestamp the product record was last updated in the sales source.
       - name: source_loaded_at
-        description: Timestamp the record was loaded into the bronze source system.
+        description: "{{ doc('source_loaded_at') }}"
       - name: dbt_batch_id
-        description: invocation_id of the bronze run that ingested this product, carried through unchanged.
+        description: "{{ doc('dbt_batch_id') }}"
       - name: product_category_pk
         description: Deterministic BIGINT key of the matched master-data product category; 0 when unmapped.
       - name: category_name
@@ -44,3 +44,53 @@ models:
         description: Higher-level category grouping from master data; 'Unmapped' when no match exists.
       - name: is_budget_relevant
         description: Flag indicating whether spend in this category counts toward budget reporting; 0 when unmapped.
+
+# Unit tests run against these fixtures instead of warehouse data, so they cover
+# cases the demo CSVs do not contain. Both target the coalesce/left-join
+# behaviour, which is the part of this model that can silently go wrong: turn the
+# left join into an inner join and products simply disappear, with every
+# not_null and unique test still passing.
+#
+#   dbt test --select test_type:unit
+#
+# Only the columns named below are compared; anything omitted from a `given` row
+# is null, and anything omitted from `expect` is not asserted.
+unit_tests:
+  - name: int_product_category_enriched_falls_back_when_category_unmapped
+    description: >
+      A product whose category_code has no master-data row must survive the join
+      and receive every unmapped fallback: key 0, 'Unmapped' labels, and a false
+      budget flag.
+    model: int_product_category_enriched
+    given:
+      - input: ref('stg_sales__products')
+        rows:
+          - {product_pk: 1, product_id: 'P1', product_name: 'Mapped widget', category_code: 'AAA', unit_price: 10.00}
+          - {product_pk: 2, product_id: 'P2', product_name: 'Orphan widget', category_code: 'ZZZ', unit_price: 20.00}
+      - input: ref('stg_mdm__product_category_mapping')
+        rows:
+          - {product_category_pk: 900, category_code: 'AAA', category_name: 'Widgets',
+             category_group: 'Hardware', is_budget_relevant: true, mdm_owner: 'finance'}
+    expect:
+      rows:
+        - {product_pk: 1, product_category_pk: 900, category_name: 'Widgets',
+           category_group: 'Hardware', is_budget_relevant: true, mdm_owner: 'finance'}
+        - {product_pk: 2, product_category_pk: 0, category_name: 'Unmapped',
+           category_group: 'Unmapped', is_budget_relevant: false, mdm_owner: null}
+
+  - name: int_product_category_enriched_keeps_all_products_when_mapping_empty
+    description: >
+      Guards the left join directly: with no master data at all, every product
+      must still appear. An inner join would return zero rows here.
+    model: int_product_category_enriched
+    given:
+      - input: ref('stg_sales__products')
+        rows:
+          - {product_pk: 1, product_id: 'P1', category_code: 'AAA'}
+          - {product_pk: 2, product_id: 'P2', category_code: 'BBB'}
+      - input: ref('stg_mdm__product_category_mapping')
+        rows: []
+    expect:
+      rows:
+        - {product_pk: 1, product_category_pk: 0, category_name: 'Unmapped'}
+        - {product_pk: 2, product_category_pk: 0, category_name: 'Unmapped'}

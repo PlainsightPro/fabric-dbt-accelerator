@@ -1,0 +1,74 @@
+# =============================================================================
+# pre-commit - fast, offline checks on staged files
+#
+#   pip install -r requirements/requirements.txt
+#   pre-commit install
+#   pre-commit install --hook-type pre-push
+#
+# Scope: everything here runs in seconds with NO warehouse connection and NO
+# environment variables, so it can never block a commit for a reason unrelated
+# to the change. The heavier dbt checks are deliberately NOT automatic:
+#
+#   dbt parse     needs DBT_FABRIC_SOURCE_DATABASE (no default - the
+#                 _sources.yml files read it bare), so it fails for anyone who
+#                 has not exported .env.
+#   sqlfluff      uses templater = dbt, which compiles is_incremental() against
+#                 the warehouse. It needs live credentials and takes far too
+#                 long for a commit hook.
+#
+# Both are gated by CI (cicd/azure-devops/ci.yml, .github/workflows/ci.yml),
+# which is where they belong. To run them locally before pushing:
+#
+#   set -a; . ./.env; set +a
+#   pre-commit run --hook-stage manual --all-files
+#
+# =============================================================================
+
+default_install_hook_types: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        # Markdown uses two trailing spaces as a hard line break.
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: check-merge-conflict
+      # NOT enabled: mixed-line-ending. This repo is developed on Windows and
+      # currently has mixed CRLF/LF throughout, so `--fix=lf` would rewrite a
+      # file the first time anyone touches it and bury the real change. Line
+      # endings are a .gitattributes decision (`* text=auto eol=lf`) plus one
+      # deliberate normalization commit - not something a commit hook should do
+      # incidentally.
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      - id: check-yaml
+      - id: check-json
+      # Branch strategy is feature/* --PR--> dev --> accept --> prod, so a
+      # direct commit to any of the three long-lived branches is a mistake.
+      # Override for a genuine hotfix with: git commit --no-verify
+      - id: no-commit-to-branch
+        args: [--branch, dev, --branch, accept, --branch, prod]
+
+  # ---------------------------------------------------------------------------
+  # Manual stage: needs .env exported. See the header.
+  # ---------------------------------------------------------------------------
+  - repo: local
+    hooks:
+      - id: dbt-parse
+        name: dbt parse (manual)
+        entry: bash -c 'cd dbt && dbt parse --target ci'
+        language: system
+        pass_filenames: false
+        stages: [manual]
+        files: ^dbt/.*\.(sql|yml|md)$
+
+      - id: dbt-bouncer
+        name: dbt-bouncer convention checks (manual)
+        # Reads target/manifest.json, so dbt-parse must have run first.
+        entry: bash -c 'cd dbt && dbt-bouncer --config-file dbt-bouncer.yml --only manifest_checks'
+        language: system
+        pass_filenames: false
+        stages: [manual]
+        files: ^dbt/.*\.(sql|yml)$

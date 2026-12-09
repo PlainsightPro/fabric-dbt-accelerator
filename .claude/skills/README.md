@@ -13,6 +13,7 @@ standard, so the same files work in Claude Code, Cursor, Codex, and other suppor
 | Skill | Triggers when you're… | Playbook page |
 |---|---|---|
 | [`dbt-project-structure`](dbt-project-structure/SKILL.md) | Placing, naming, or moving a model; setting layer defaults | [Project Structure](../../docs/technical-guidelines/dbt/project-structure.md) |
+| [`dbt-column-conventions`](dbt-column-conventions/SKILL.md) | Naming a column, choosing its type, deciding which layer casts it | [Project Structure](../../docs/technical-guidelines/dbt/project-structure.md) |
 | [`dbt-sql-style`](dbt-sql-style/SKILL.md) | Writing a model's SQL body, a macro, or Jinja | [SQL Style & Configuration](../../docs/technical-guidelines/dbt/sql-style-and-configuration.md) |
 | [`dbt-testing`](dbt-testing/SKILL.md) | Adding, reviewing, or debugging tests and freshness | [Operations & Testing](../../docs/technical-guidelines/dbt/operations-and-testing.md) |
 | [`dbt-documentation`](dbt-documentation/SKILL.md) | Writing descriptions, docs blocks, or exposures | [Documentation](../../docs/technical-guidelines/dbt/documentation.md) |
@@ -20,7 +21,7 @@ standard, so the same files work in Claude Code, Cursor, Codex, and other suppor
 | [`dbt-tooling-setup`](dbt-tooling-setup/SKILL.md) | Onboarding, configuring SQLFluff, pinning packages | [Third-Party Tooling](../../docs/technical-guidelines/dbt/third-party-tooling.md) |
 | [`dbt-model-review`](dbt-model-review/SKILL.md) | Reviewing a dbt PR — run it explicitly with `/dbt-model-review` | all of the above |
 
-The first six trigger automatically from their descriptions. `dbt-model-review` is meant to
+The first seven trigger automatically from their descriptions. `dbt-model-review` is meant to
 be invoked on demand.
 
 ## Using them in a dbt project
@@ -99,7 +100,12 @@ Treat changes like code changes:
   [Claude Code Extensibility Guide](../../docs/technical-guidelines/plainsight-ai/agentic-development/skills.md)
   for the description-writing checklist.
 - One concern per skill. If a skill grows to cover "all dbt things", split it.
-- Verify with `/skills` in a Claude Code session that all seven are discovered.
+- Verify with `/skills` in a Claude Code session that all eight are discovered.
+- **Where a convention is machine-checkable, the checker is the source of truth.**
+  `dbt-bouncer.yml`, `.sqlfluff-ci` and `dbt_project.yml` win over prose in a
+  skill — a skill that disagrees with them tells an agent to write code that
+  fails CI. Re-read those three files when editing a skill that states a naming
+  pattern, a materialization default, or a formatting rule.
 
 ## Sources
 
