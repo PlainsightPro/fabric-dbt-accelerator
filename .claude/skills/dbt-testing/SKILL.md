@@ -215,6 +215,27 @@ Note the model is a `view`, so no `is_incremental()` override is needed. Unit
 testing an `incremental` model additionally requires
 `overrides: {macros: {is_incremental: false}}`.
 
+### Fixture values on Fabric (tsql)
+
+dbt writes fixture rows into the generated SQL as literals, so the values have to
+be literals **the warehouse dialect accepts** — not just valid YAML.
+
+- **`bit` columns take `1` / `0`, never YAML `true` / `false`.** T-SQL has no
+  boolean literal, and dbt renders YAML `true` as the bare token `True`, which
+  SQL Server parses as an identifier. The test then fails with
+  `Invalid column name 'True'` (42S22) — a database error that looks like a
+  column problem rather than a fixture problem.
+- `null` is fine and renders as `NULL`.
+- Quote dates and timestamps (`'2025-01-15'`); an unquoted date is arithmetic.
+
+The error surfaces as a **Runtime Error on the unit test, which then skips every
+downstream node** — in a full build that is one bad fixture turning into ~50
+skipped models and tests. Worth running `dbt test --select test_type:unit` on its
+own after writing a fixture, rather than discovering it inside a full build.
+
+If a stale `target/` makes a fixture change appear not to take effect, re-run
+with `--no-partial-parse`.
+
 Only the columns you name are compared, so a fixture stays readable as the model
 grows. Write one when:
 
