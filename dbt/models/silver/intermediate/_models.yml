@@ -46,21 +46,28 @@ models:
         description: Flag indicating whether spend in this category counts toward budget reporting; 0 when unmapped.
 
 # Unit tests run against these fixtures instead of warehouse data, so they cover
-# cases the demo CSVs do not contain. Both target the coalesce/left-join
+# cases the demo CSVs do not contain. This one targets the coalesce/left-join
 # behaviour, which is the part of this model that can silently go wrong: turn the
-# left join into an inner join and products simply disappear, with every
-# not_null and unique test still passing.
+# left join into an inner join and product P2 disappears, while every not_null
+# and unique test still passes.
 #
 #   dbt test --select test_type:unit
 #
 # Only the columns named below are compared; anything omitted from a `given` row
 # is null, and anything omitted from `expect` is not asserted.
+#
+# There is deliberately no second test using an EMPTY input (`rows: []`) to prove
+# the join against a wholly empty mapping table. dbt renders an empty fixture
+# with `limit 0`, which is not valid T-SQL, so on dbt-fabric it fails with
+# "Incorrect syntax near 'limit'" (42000). Substituting a non-matching row
+# instead would assert nothing beyond what P2 below already proves.
 unit_tests:
   - name: int_product_category_enriched_falls_back_when_category_unmapped
     description: >
-      A product whose category_code has no master-data row must survive the join
-      and receive every unmapped fallback: key 0, 'Unmapped' labels, and a false
-      budget flag.
+      Covers both risks in this model at once. P1 matches master data and must
+      keep the mapped values; P2 matches nothing and must still survive the left
+      join, receiving every unmapped fallback: key 0, 'Unmapped' labels, and a
+      false budget flag. An inner join would drop P2 and fail on row count.
     model: int_product_category_enriched
     given:
       - input: ref('stg_sales__products')
@@ -81,20 +88,3 @@ unit_tests:
            category_group: 'Hardware', is_budget_relevant: 1, mdm_owner: 'finance'}
         - {product_pk: 2, product_category_pk: 0, category_name: 'Unmapped',
            category_group: 'Unmapped', is_budget_relevant: 0, mdm_owner: null}
-
-  - name: int_product_category_enriched_keeps_all_products_when_mapping_empty
-    description: >
-      Guards the left join directly: with no master data at all, every product
-      must still appear. An inner join would return zero rows here.
-    model: int_product_category_enriched
-    given:
-      - input: ref('stg_sales__products')
-        rows:
-          - {product_pk: 1, product_id: 'P1', category_code: 'AAA'}
-          - {product_pk: 2, product_id: 'P2', category_code: 'BBB'}
-      - input: ref('stg_mdm__product_category_mapping')
-        rows: []
-    expect:
-      rows:
-        - {product_pk: 1, product_category_pk: 0, category_name: 'Unmapped'}
-        - {product_pk: 2, product_category_pk: 0, category_name: 'Unmapped'}

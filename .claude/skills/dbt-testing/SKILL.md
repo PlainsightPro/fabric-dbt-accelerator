@@ -205,11 +205,15 @@ unit_tests:
         - {product_pk: 2, product_category_pk: 0,   category_name: 'Unmapped'}
 ```
 
-The second test in that file passes `rows: []` for the mapping input, which
-**guards the left join directly**: with no master data at all every product must
-still appear, where an inner join would return nothing. That is a bug class no
+One fixture covers two risks: `P1` matches and must keep its mapped values, `P2`
+matches nothing and must **survive the left join** with every fallback applied.
+An inner join drops `P2` and the test fails on row count. That is a bug class no
 `not_null` or `unique` test can see, because every surviving row is individually
-valid — only the missing ones are wrong.
+valid — only the missing ones are wrong, and nothing counts the missing ones.
+
+Prefer one fixture that exercises both the matching and non-matching path over
+two tests that each do half. A second test asserting the same fallback with
+different inputs adds build time and no coverage.
 
 Note the model is a `view`, so no `is_incremental()` override is needed. Unit
 testing an `incremental` model additionally requires
@@ -227,6 +231,11 @@ be literals **the warehouse dialect accepts** — not just valid YAML.
   column problem rather than a fixture problem.
 - `null` is fine and renders as `NULL`.
 - Quote dates and timestamps (`'2025-01-15'`); an unquoted date is arithmetic.
+- **`rows: []` does not work.** dbt builds an empty fixture with `limit 0`, which
+  T-SQL does not support (it uses `TOP`), so an empty input fails with
+  `Incorrect syntax near 'limit'` (42000). There is no workaround — express the
+  "nothing matches" case with a row that cannot join instead, and if that
+  duplicates an existing assertion, don't write the test at all.
 
 The error surfaces as a **Runtime Error on the unit test, which then skips every
 downstream node** — in a full build that is one bad fixture turning into ~50
