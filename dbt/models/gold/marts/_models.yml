@@ -50,9 +50,7 @@ models:
         description: Timestamp the customer record was last updated in the sales source.
         data_type: datetime2(6)
       - name: dbt_batch_id
-        description: >
-          invocation_id of the bronze run that ingested this customer, passed through unchanged
-          from ads_customer; null for the unknown member.
+        description: "{{ doc('dbt_batch_id') }}"
         data_type: varchar(36)
 
   - name: dim_product
@@ -99,6 +97,7 @@ models:
       - name: unit_price
         description: List unit price of the product.
         data_type: decimal(18,2)
+        tests: [non_negative]
       - name: active_from
         description: Date the product became active/sellable.
         data_type: date
@@ -112,9 +111,7 @@ models:
         description: Timestamp the product record was last updated in the sales source.
         data_type: datetime2(6)
       - name: dbt_batch_id
-        description: >
-          invocation_id of the bronze run that ingested this product, passed through unchanged
-          from ads_product; null for the unknown member.
+        description: "{{ doc('dbt_batch_id') }}"
         data_type: varchar(36)
 
   - name: dim_sales_rep
@@ -159,9 +156,7 @@ models:
         description: Timestamp the sales rep record was last updated in the HR source.
         data_type: datetime2(6)
       - name: dbt_batch_id
-        description: >
-          invocation_id of the bronze run that ingested this sales rep, passed through unchanged
-          from ads_sales_rep; null for the unknown member.
+        description: "{{ doc('dbt_batch_id') }}"
         data_type: varchar(36)
 
   - name: dim_date
@@ -289,14 +284,17 @@ models:
       - name: quantity
         description: Quantity of the product sold on this line.
         data_type: int
+        tests: [non_negative]
 
       - name: unit_price
         description: Unit price charged on this line.
         data_type: decimal(18,2)
+        tests: [non_negative]
 
       - name: discount_amount
         description: Discount amount applied to this line, in the order currency.
         data_type: decimal(18,2)
+        tests: [non_negative]
 
       - name: net_sales_amount
         description: Line net sales amount, computed as (quantity * unit_price) - discount_amount.
@@ -313,7 +311,5 @@ models:
         data_type: datetime2(6)
 
       - name: dbt_batch_id
-        description: >
-          invocation_id of the bronze run that ingested the underlying order line, passed
-          through unchanged from ads_sales_order.
+        description: "{{ doc('dbt_batch_id') }}"
         data_type: varchar(36)

@@ -29,13 +29,11 @@ models:
       - name: updated_at
         description: Timestamp the customer record was last updated in the sales source.
       - name: source_loaded_at
-        description: Timestamp the record was loaded into the source system, cast from _loaded_at.
+        description: "{{ doc('source_loaded_at') }}"
       - name: source_system
         description: Literal tag identifying the originating source system ('sales').
       - name: dbt_batch_id
-        description: >
-          invocation_id of the dbt run that ingested this row into bronze. Stamped
-          once here; silver and gold carry it through unchanged like any other column.
+        description: "{{ doc('dbt_batch_id') }}"
 
   - name: stg_sales__products
     description: Bronze staging model for raw sales products with light typing and audit metadata.
@@ -60,13 +58,11 @@ models:
       - name: updated_at
         description: Timestamp the product record was last updated in the sales source.
       - name: source_loaded_at
-        description: Timestamp the record was loaded into the source system, cast from _loaded_at.
+        description: "{{ doc('source_loaded_at') }}"
       - name: source_system
         description: Literal tag identifying the originating source system ('sales').
       - name: dbt_batch_id
-        description: >
-          invocation_id of the dbt run that ingested this row into bronze. Stamped
-          once here; silver and gold carry it through unchanged like any other column.
+        description: "{{ doc('dbt_batch_id') }}"
 
   - name: stg_sales__orders
     description: Bronze staging model for raw order headers.
@@ -92,13 +88,11 @@ models:
       - name: updated_at
         description: Timestamp the order header was last updated in the sales source.
       - name: source_loaded_at
-        description: Timestamp the record was loaded into the source system, cast from _loaded_at.
+        description: "{{ doc('source_loaded_at') }}"
       - name: source_system
         description: Literal tag identifying the originating source system ('sales').
       - name: dbt_batch_id
-        description: >
-          invocation_id of the dbt run that ingested this row into bronze. Stamped
-          once here; silver and gold carry it through unchanged like any other column.
+        description: "{{ doc('dbt_batch_id') }}"
 
   - name: stg_sales__order_lines
     description: Bronze staging model for raw order lines at one row per order line.
@@ -125,13 +119,11 @@ models:
       - name: updated_at
         description: Timestamp the order line was last updated in the sales source.
       - name: source_loaded_at
-        description: Timestamp the record was loaded into the source system, cast from _loaded_at.
+        description: "{{ doc('source_loaded_at') }}"
       - name: source_system
         description: Literal tag identifying the originating source system ('sales').
       - name: dbt_batch_id
-        description: >
-          invocation_id of the dbt run that ingested this row into bronze. Stamped
-          once here; silver and gold carry it through unchanged like any other column.
+        description: "{{ doc('dbt_batch_id') }}"
 
   - name: stg_hr__sales_reps
     description: Bronze staging model for HR sales reps.
@@ -159,13 +151,11 @@ models:
       - name: updated_at
         description: Timestamp the sales rep record was last updated in the HR source.
       - name: source_loaded_at
-        description: Timestamp the record was loaded into the source system, cast from _loaded_at.
+        description: "{{ doc('source_loaded_at') }}"
       - name: source_system
         description: Literal tag identifying the originating source system ('hr').
       - name: dbt_batch_id
-        description: >
-          invocation_id of the dbt run that ingested this row into bronze. Stamped
-          once here; silver and gold carry it through unchanged like any other column.
+        description: "{{ doc('dbt_batch_id') }}"
 
   - name: stg_mdm__product_category_mapping
     description: Bronze staging model for Workbook Connect product category mappings.
@@ -191,10 +181,8 @@ models:
       - name: updated_at
         description: Timestamp the mapping was last updated in the master-data source.
       - name: source_loaded_at
-        description: Timestamp the record was loaded into the source system, cast from _loaded_at.
+        description: "{{ doc('source_loaded_at') }}"
       - name: source_system
         description: Literal tag identifying the originating source system ('workbook_connect').
       - name: dbt_batch_id
-        description: >
-          invocation_id of the dbt run that ingested this row into bronze. Stamped
-          once here; silver and gold carry it through unchanged like any other column.
+        description: "{{ doc('dbt_batch_id') }}"
