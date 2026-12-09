@@ -33,9 +33,9 @@ models:
       - name: updated_at
         description: Timestamp the product record was last updated in the sales source.
       - name: source_loaded_at
-        description: Timestamp the record was loaded into the bronze source system.
+        description: "{{ doc('source_loaded_at') }}"
       - name: dbt_batch_id
-        description: invocation_id of the bronze run that ingested this product, carried through unchanged.
+        description: "{{ doc('dbt_batch_id') }}"
       - name: product_category_pk
         description: Deterministic BIGINT key of the matched master-data product category; 0 when unmapped.
       - name: category_name
@@ -44,3 +44,47 @@ models:
         description: Higher-level category grouping from master data; 'Unmapped' when no match exists.
       - name: is_budget_relevant
         description: Flag indicating whether spend in this category counts toward budget reporting; 0 when unmapped.
+
+# Unit tests run against these fixtures instead of warehouse data, so they cover
+# cases the demo CSVs do not contain. This one targets the coalesce/left-join
+# behaviour, which is the part of this model that can silently go wrong: turn the
+# left join into an inner join and product P2 disappears, while every not_null
+# and unique test still passes.
+#
+#   dbt test --select test_type:unit
+#
+# Only the columns named below are compared; anything omitted from a `given` row
+# is null, and anything omitted from `expect` is not asserted.
+#
+# There is deliberately no second test using an EMPTY input (`rows: []`) to prove
+# the join against a wholly empty mapping table. dbt renders an empty fixture
+# with `limit 0`, which is not valid T-SQL, so on dbt-fabric it fails with
+# "Incorrect syntax near 'limit'" (42000). Substituting a non-matching row
+# instead would assert nothing beyond what P2 below already proves.
+unit_tests:
+  - name: int_product_category_enriched_falls_back_when_category_unmapped
+    description: >
+      Covers both risks in this model at once. P1 matches master data and must
+      keep the mapped values; P2 matches nothing and must still survive the left
+      join, receiving every unmapped fallback: key 0, 'Unmapped' labels, and a
+      false budget flag. An inner join would drop P2 and fail on row count.
+    model: int_product_category_enriched
+    given:
+      - input: ref('stg_sales__products')
+        rows:
+          - {product_pk: 1, product_id: 'P1', product_name: 'Mapped widget', category_code: 'AAA', unit_price: 10.00}
+          - {product_pk: 2, product_id: 'P2', product_name: 'Orphan widget', category_code: 'ZZZ', unit_price: 20.00}
+      - input: ref('stg_mdm__product_category_mapping')
+        rows:
+          # is_budget_relevant is a bit column: use 1/0, NOT YAML true/false.
+          # T-SQL has no boolean literal, and dbt renders YAML `true` as the bare
+          # token `True`, which SQL Server reads as an identifier - the test then
+          # fails with "Invalid column name 'True'" (42S22).
+          - {product_category_pk: 900, category_code: 'AAA', category_name: 'Widgets',
+             category_group: 'Hardware', is_budget_relevant: 1, mdm_owner: 'finance'}
+    expect:
+      rows:
+        - {product_pk: 1, product_category_pk: 900, category_name: 'Widgets',
+           category_group: 'Hardware', is_budget_relevant: 1, mdm_owner: 'finance'}
+        - {product_pk: 2, product_category_pk: 0, category_name: 'Unmapped',
+           category_group: 'Unmapped', is_budget_relevant: 0, mdm_owner: null}

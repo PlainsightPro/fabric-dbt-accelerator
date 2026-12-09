@@ -11,8 +11,8 @@ description: >
 # dbt Model Review
 
 Review the changed dbt files against Plainsight's standards. Load the detailed rules from
-the sibling skills as needed: `dbt-project-structure`, `dbt-sql-style`, `dbt-testing`,
-`dbt-documentation`, `dbt-run-and-selectors`.
+the sibling skills as needed: `dbt-project-structure`, `dbt-column-conventions`,
+`dbt-sql-style`, `dbt-testing`, `dbt-documentation`, `dbt-run-and-selectors`.
 
 ## Scope the review
 
@@ -35,16 +35,31 @@ exposure `depends_on`, and `selectors.yml` before anything else.
 
 **2. SQL body**
 - Config block first, blank line, then CTEs in dependency order with block comments.
-- One `final` CTE, one closing select. No `select *` elsewhere.
-- Explicit column lists, `snake_case` aliases, each `ref()`/`source()` aliased once.
+- One `final` CTE, one closing select. No `select *` outside import CTEs and that closing line.
+- Explicit column lists, lowercase keywords, `snake_case` aliases with explicit `as`.
 - Repeated expressions extracted into a macro or replaced with `dbt_utils`.
 - No hardcoded dates/environments — `var()` / `env_var()`.
-- Incremental models have a working `is_incremental()` filter.
+- Incremental models have a working `is_incremental()` filter, with a lookback window if
+  source rows change after creation.
+
+**2b. Columns, types and casting**
+- Key columns are prefixed `sk_` (own identity), `fk_` (reference) or `dk_` (durable
+  natural key); non-key columns are not. `sk_` values come from `surrogate_key_bigint()`.
+- Facts use `coalesce(fk_..., 0)` so no key is null.
+- A model written against the old `_pk`/`_key` suffixes is a finding only if it is **new**.
+  Existing models are unmigrated by design — see `dbt-column-conventions`.
+- **No pass-through column is re-cast.** A cast outside bronze needs to be a literal, a
+  derived column, or a commented deliberate type change — otherwise it is hiding drift.
+- `source_loaded_at` and `dbt_batch_id` are carried through, not recomputed.
+- Gold: `data_type` on every column, and no cast in the SQL for a type the contract declares.
+- New gold dimension has its unknown member (key `0`, `'Unknown'`, rest null).
 
 **3. Tests**
-- Staging: key `not_null` + `unique`, `accepted_values` on enums, source `freshness`.
+- Bronze staging: key `not_null` + `unique`, `accepted_values` on enums, source `freshness`.
 - ADS/Gold: key uniqueness, `relationships` between facts and dimensions, contracts.
-- No new tests piled onto ephemeral intermediate models.
+- A unit test accompanies any new `case`/`coalesce`/window edge case, and any bug fix.
+- No redundant tests: nothing restating a contract's type, no `not_null` on a
+  by-design-nullable column, no third copy of a grain test.
 - Watch for tests that were **weakened or deleted** to make CI pass — that's a finding, not a fix.
 
 **4. Documentation**
@@ -77,4 +92,5 @@ don't pad the list — a clean model should get a short report saying so.
 
 - [ ] `dbt build --select state:modified+` is green.
 - [ ] `sqlfluff lint` on the changed models passes.
+- [ ] `dbt-bouncer --only manifest_checks` passes, with no new `warn`-level violations.
 - [ ] `dbt docs generate` introduces no undocumented items.

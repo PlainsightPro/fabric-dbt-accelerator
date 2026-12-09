@@ -20,7 +20,11 @@ clean-targets:
   - 'target'
   - 'dbt_packages'
 
-require-dbt-version: ['>=1.9.0', '<2.0.0']
+# Floor is 1.10 because the project uses 1.10-only YAML: source freshness nested
+# under `config:` and generic-test arguments under `arguments:`. Both are parse
+# errors or deprecation warnings on 1.9. Keep in step with requirements.txt,
+# which pins dbt-core exactly.
+require-dbt-version: ['>=1.10.0', '<2.0.0']
 
 # Writes one row per executed node per invocation to <dbt_run_log_schema>.fct_dbt_runs
 # / dim_dbt_nodes, so scheduled Fabric runs leave an auditable trail in the

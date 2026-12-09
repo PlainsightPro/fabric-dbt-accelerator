@@ -54,9 +54,12 @@ models:
   - name: ads_customer
     description: "Harmonized customer entity, one row per customer. Refreshed daily."
     columns:
-      - name: customer_id
-        description: "Persistent surrogate key for the customer entity"
+      - name: sk_customer
+        description: "Surrogate key for the customer entity; 0 is the unknown member"
         tests: [not_null, unique]
+      - name: dk_customer
+        description: "Durable customer number as issued by the sales source system"
+        tests: [not_null]
       - name: status
         description: "{{ doc('customer_status') }}"
       - name: first_order_date
@@ -83,8 +86,8 @@ exposures:
       name: Sales Analytics
       email: analytics@example.com
     depends_on:
-      - ref('f_sales')
-      - ref('d_customer')
+      - ref('fact_sales')
+      - ref('dim_customer')
     description: "Executive view of revenue, pipeline, and retention metrics."
 ```
 

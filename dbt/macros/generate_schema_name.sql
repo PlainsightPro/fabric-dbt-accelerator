@@ -8,11 +8,14 @@
                         When DBT_CI_SCHEMA_SUFFIX is unset/empty (local ci
                         runs, build-dev compile), falls through to the
                         default behavior below.
-    dev              -> <target.schema>_<custom_schema>, e.g. dev_jdoe_staging_sales.
+    dev              -> <target.schema>_<custom_schema>, e.g. dev_jdoe_bronze_sales.
                         Every developer gets a fully isolated set of schemas
                         (models AND seeds), keyed by the personal target.schema
                         defined in profiles.yml (dev_<username>).
-    ci / accept / prod -> <custom_schema> as-is, e.g. staging_sales, ads, gold.
+    ci / accept / prod -> <custom_schema> as-is. The custom schemas come from
+                        dbt_project.yml: bronze_sales / bronze_hr /
+                        bronze_masterdata, silver (intermediate and ads alike),
+                        and gold.
                         Falls back to target.schema when no custom schema is set.
 -#}
 {% macro generate_schema_name(custom_schema_name, node) -%}
