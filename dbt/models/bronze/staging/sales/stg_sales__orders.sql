@@ -1,5 +1,3 @@
-{{ config(materialized='table') }}
-
 with source_data as (
 
     select * from {{ source('sales', 'raw_sales_orders') }}
