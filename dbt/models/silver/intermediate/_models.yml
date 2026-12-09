@@ -69,14 +69,18 @@ unit_tests:
           - {product_pk: 2, product_id: 'P2', product_name: 'Orphan widget', category_code: 'ZZZ', unit_price: 20.00}
       - input: ref('stg_mdm__product_category_mapping')
         rows:
+          # is_budget_relevant is a bit column: use 1/0, NOT YAML true/false.
+          # T-SQL has no boolean literal, and dbt renders YAML `true` as the bare
+          # token `True`, which SQL Server reads as an identifier - the test then
+          # fails with "Invalid column name 'True'" (42S22).
           - {product_category_pk: 900, category_code: 'AAA', category_name: 'Widgets',
-             category_group: 'Hardware', is_budget_relevant: true, mdm_owner: 'finance'}
+             category_group: 'Hardware', is_budget_relevant: 1, mdm_owner: 'finance'}
     expect:
       rows:
         - {product_pk: 1, product_category_pk: 900, category_name: 'Widgets',
-           category_group: 'Hardware', is_budget_relevant: true, mdm_owner: 'finance'}
+           category_group: 'Hardware', is_budget_relevant: 1, mdm_owner: 'finance'}
         - {product_pk: 2, product_category_pk: 0, category_name: 'Unmapped',
-           category_group: 'Unmapped', is_budget_relevant: false, mdm_owner: null}
+           category_group: 'Unmapped', is_budget_relevant: 0, mdm_owner: null}
 
   - name: int_product_category_enriched_keeps_all_products_when_mapping_empty
     description: >
