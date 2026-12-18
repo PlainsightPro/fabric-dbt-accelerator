@@ -69,7 +69,12 @@ steps:
   # `on_schema_change` (default: ignore) would silently drop a newly added
   # upstream column from the ads_* tables on merge, and the next PR deferring to
   # them would fail with "Invalid column name" (SQL 42S22).
-  - script: dbt build --target ci --selector full_build --full-refresh
+  # The run-log hook (log_run_results) only writes on accept and prod; turning
+  # it on for this build exercises it against the CI warehouse on every merge
+  # to dev, before a promotion can hit a bug in it.
+  - script: >-
+      dbt build --target ci --selector full_build --full-refresh
+      --vars '{dbt_run_log_targets: [ci]}'
     displayName: dbt build (full, CI workspace)
     workingDirectory: $(dbtDir)
     env:

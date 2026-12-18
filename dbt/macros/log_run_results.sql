@@ -41,7 +41,9 @@
     {%- endif -%}
 
     {%- set log_schema = var('dbt_run_log_schema', 'meta') -%}
-    {%- set logged_at = run_log_timestamp(modules.datetime.datetime.now(modules.pytz.UTC)) -%}
+    {#- modules.pytz exposes pytz.__all__, which has `utc` but not `UTC`: the
+        uppercase name renders as Undefined and datetime.now() then fails. -#}
+    {%- set logged_at = run_log_timestamp(modules.datetime.datetime.now(modules.pytz.utc)) -%}
     {%- set run_started = run_log_timestamp(run_started_at) -%}
 
     {%- do ensure_run_log_tables(log_schema) -%}
@@ -72,14 +74,19 @@
                 {%- set rows_affected = adapter_response.rows_affected | default(0, true) -%}
             {%- endif -%}
 
+            {#- Not every result is a relation: `dbt build` can return the exposures
+                as no-op results, and they have no database or schema. A missing
+                attribute renders as Jinja Undefined, which pyodbc takes for a
+                table-valued parameter ("has no table type defined", 8058), so
+                every attribute that a node type may lack defaults to NULL. -#}
             {%- do dim_rows.append([
                 node.unique_id,
                 node.name,
                 node.resource_type | string,
                 node.config.materialized | default(none, true),
-                node.package_name,
-                node.database,
-                node.schema,
+                node.package_name | default(none, true),
+                node.database | default(none, true),
+                node.schema | default(none, true),
                 node.original_file_path | default(none, true),
                 logged_at
             ]) -%}
